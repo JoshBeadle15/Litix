@@ -3,7 +3,16 @@ import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState, type FormEvent } from "react";
 import { z } from "zod";
-import { Check, Plus, Trash2, Trello, X } from "lucide-react";
+import {
+  ArrowLeftRight,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Plus,
+  Trash2,
+  Trello,
+  X,
+} from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -28,6 +37,7 @@ import {
   deleteBoardFn,
   listBoardsFn,
   listDepartmentsFn,
+  reorderDepartmentsFn,
 } from "@/lib/tickets";
 
 const searchSchema = z.object({
@@ -78,7 +88,9 @@ function BoardsIndexPage() {
   const createBoard = useServerFn(createBoardFn);
   const createDepartment = useServerFn(createDepartmentFn);
   const deleteBoard = useServerFn(deleteBoardFn);
+  const reorderDepartments = useServerFn(reorderDepartmentsFn);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [editingLayout, setEditingLayout] = useState(false);
 
   const boardsQuery = useQuery({ queryKey: ["boards"], queryFn: () => listBoards() });
   const departmentsQuery = useQuery({
@@ -109,8 +121,23 @@ function BoardsIndexPage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["departments"] }),
   });
 
+  const reorderMutation = useMutation({
+    mutationFn: (orderedDepartmentIds: string[]) =>
+      reorderDepartments({ data: { orderedDepartmentIds } }),
+    onError: () => queryClient.invalidateQueries({ queryKey: ["departments"] }),
+  });
+
   const boards: BoardRow[] = useMemo(() => boardsQuery.data ?? [], [boardsQuery.data]);
   const departments = useMemo(() => departmentsQuery.data ?? [], [departmentsQuery.data]);
+
+  const moveDepartment = (index: number, direction: -1 | 1) => {
+    const swapWith = index + direction;
+    if (swapWith < 0 || swapWith >= departments.length) return;
+    const next = [...departments];
+    [next[index], next[swapWith]] = [next[swapWith], next[index]];
+    queryClient.setQueryData(["departments"], next);
+    reorderMutation.mutate(next.map((d) => d.id));
+  };
 
   const tabs = useMemo(
     () => [
@@ -158,6 +185,21 @@ function BoardsIndexPage() {
           </div>
 
           <div className="flex items-center gap-4">
+            {isAdmin && departments.length > 1 && (
+              <button
+                type="button"
+                onClick={() => setEditingLayout((v) => !v)}
+                className={
+                  "inline-flex items-center gap-2 h-9 px-3 text-[12px] font-mono uppercase tracking-wider rounded-sm border transition-colors " +
+                  (editingLayout
+                    ? "border-primary bg-primary/10 text-primary"
+                    : "border-border text-muted-foreground hover:text-foreground hover:border-border-strong")
+                }
+              >
+                <ArrowLeftRight className="size-3.5" />
+                {editingLayout ? "Editing tab order" : "Edit tab order"}
+              </button>
+            )}
             {isAdmin && (
               <NewBoardDialog
                 open={dialogOpen}
@@ -176,13 +218,21 @@ function BoardsIndexPage() {
 
         {tabs.length > 1 && (
           <div className="mb-6">
-            <SegmentedControl
-              value={activeTab}
-              onChange={setTab}
-              layoutGroup="board-department"
-              wrap
-              options={tabs}
-            />
+            {isAdmin && editingLayout ? (
+              <DepartmentReorderBar
+                departments={departments}
+                onMove={moveDepartment}
+                onDone={() => setEditingLayout(false)}
+              />
+            ) : (
+              <SegmentedControl
+                value={activeTab}
+                onChange={setTab}
+                layoutGroup="board-department"
+                wrap
+                options={tabs}
+              />
+            )}
           </div>
         )}
 
@@ -269,6 +319,57 @@ function BoardGrid({
           )}
         </Panel>
       ))}
+    </div>
+  );
+}
+
+function DepartmentReorderBar({
+  departments,
+  onMove,
+  onDone,
+}: {
+  departments: { id: string; name: string }[];
+  onMove: (index: number, direction: -1 | 1) => void;
+  onDone: () => void;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-2 border border-border rounded-sm bg-surface p-2">
+      {departments.map((d, i) => (
+        <div
+          key={d.id}
+          className="flex items-center gap-0.5 pl-3 pr-1 h-8 rounded-sm border border-border-strong bg-surface-2 text-[11px] font-mono uppercase tracking-wider"
+        >
+          <span className="mr-1">{d.name}</span>
+          <button
+            type="button"
+            disabled={i === 0}
+            onClick={() => onMove(i, -1)}
+            className="size-6 grid place-items-center rounded-sm text-muted-foreground hover:text-foreground disabled:opacity-30 disabled:hover:text-muted-foreground"
+            aria-label={`Move ${d.name} earlier`}
+          >
+            <ChevronLeft className="size-3.5" />
+          </button>
+          <button
+            type="button"
+            disabled={i === departments.length - 1}
+            onClick={() => onMove(i, 1)}
+            className="size-6 grid place-items-center rounded-sm text-muted-foreground hover:text-foreground disabled:opacity-30 disabled:hover:text-muted-foreground"
+            aria-label={`Move ${d.name} later`}
+          >
+            <ChevronRight className="size-3.5" />
+          </button>
+        </div>
+      ))}
+      <div className="pl-3 pr-3 h-8 grid place-items-center rounded-sm border border-dashed border-border text-[11px] font-mono uppercase tracking-wider text-muted-foreground">
+        General · always last
+      </div>
+      <button
+        type="button"
+        onClick={onDone}
+        className="ml-auto inline-flex items-center gap-1.5 h-8 px-3 text-[11px] font-mono uppercase tracking-wider text-primary hover:opacity-80"
+      >
+        <Check className="size-3.5" /> Done
+      </button>
     </div>
   );
 }

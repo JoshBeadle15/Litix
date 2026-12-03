@@ -113,12 +113,23 @@ export async function listEmployees() {
 }
 
 export async function listDepartments() {
-  return db.select().from(departments).orderBy(asc(departments.name));
+  return db.select().from(departments).orderBy(asc(departments.position), asc(departments.name));
 }
 
 export async function createDepartment(name: string) {
-  const [row] = await db.insert(departments).values({ name }).returning();
+  const [{ count }] = await db
+    .select({ count: sql<number>`count(*)`.mapWith(Number) })
+    .from(departments);
+  const [row] = await db.insert(departments).values({ name, position: count }).returning();
   return row;
+}
+
+export async function reorderDepartments(orderedDepartmentIds: string[]) {
+  await Promise.all(
+    orderedDepartmentIds.map((id, i) =>
+      db.update(departments).set({ position: i }).where(eq(departments.id, id)),
+    ),
+  );
 }
 
 export async function renameDepartment(id: string, name: string) {

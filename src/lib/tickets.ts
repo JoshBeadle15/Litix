@@ -64,6 +64,13 @@ export const deleteDepartmentFn = createServerFn({ method: "POST" })
     return svc.deleteDepartment(data.departmentId);
   });
 
+export const reorderDepartmentsFn = createServerFn({ method: "POST" })
+  .inputValidator(z.object({ orderedDepartmentIds: z.array(uuid) }))
+  .handler(async ({ data }) => {
+    requireAdmin(await session());
+    return svc.reorderDepartments(data.orderedDepartmentIds);
+  });
+
 export const createEmployeeFn = createServerFn({ method: "POST" })
   .inputValidator(
     z.object({
