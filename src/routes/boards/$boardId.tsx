@@ -98,6 +98,7 @@ function BoardDetailPage() {
   const deleteColumn = useServerFn(deleteColumnFn);
   const createCard = useServerFn(createCardFn);
   const moveCard = useServerFn(moveCardFn);
+  const deleteCard = useServerFn(deleteCardFn);
 
   const boardQuery = useQuery({
     queryKey: ["board", boardId],
@@ -166,6 +167,10 @@ function BoardDetailPage() {
       if (context?.prev) queryClient.setQueryData(["board", boardId], context.prev);
     },
     onSettled: invalidateBoard,
+  });
+  const deleteCardMutation = useMutation({
+    mutationFn: (cardId: string) => deleteCard({ data: { cardId } }),
+    onSuccess: invalidateBoard,
   });
 
   const columns = useMemo(() => boardQuery.data?.columns ?? EMPTY_COLUMNS, [boardQuery.data]);
@@ -254,6 +259,11 @@ function BoardDetailPage() {
                 movingCardId={
                   moveCardMutation.isPending ? moveCardMutation.variables?.cardId : undefined
                 }
+                onDeleteCard={(card) => {
+                  if (confirm(`Delete "${card.title}"? This can't be undone.`)) {
+                    deleteCardMutation.mutate(card.id);
+                  }
+                }}
                 onOpenCard={setActiveCardId}
                 onRename={(name) => renameColumnMutation.mutate({ columnId: col.id, name })}
                 onDelete={() => {
@@ -314,6 +324,7 @@ function Column({
   isAdmin,
   onMoveCard,
   movingCardId,
+  onDeleteCard,
   onOpenCard,
   onRename,
   onDelete,
@@ -325,6 +336,7 @@ function Column({
   isAdmin: boolean;
   onMoveCard: (cardId: string, toColumnId: string) => void;
   movingCardId: string | undefined;
+  onDeleteCard: (card: BoardCard) => void;
   onOpenCard: (id: string) => void;
   onRename: (name: string) => void;
   onDelete: () => void;
@@ -406,8 +418,10 @@ function Column({
             key={card.id}
             card={card}
             columns={columns}
+            isAdmin={isAdmin}
             onOpen={() => onOpenCard(card.id)}
             onMove={(toColumnId) => onMoveCard(card.id, toColumnId)}
+            onDelete={() => onDeleteCard(card)}
             moving={movingCardId === card.id}
           />
         ))}
@@ -428,14 +442,18 @@ function Column({
 function Card({
   card,
   columns,
+  isAdmin,
   onOpen,
   onMove,
+  onDelete,
   moving,
 }: {
   card: BoardCard;
   columns: BoardColumn[];
+  isAdmin: boolean;
   onOpen: () => void;
   onMove: (toColumnId: string) => void;
+  onDelete: () => void;
   moving: boolean;
 }) {
   const due = dueMeta(card.dueDate);
@@ -447,9 +465,22 @@ function Card({
       onKeyDown={(e) => {
         if (e.key === "Enter") onOpen();
       }}
-      className="w-full text-left mb-2 p-3 bg-card border border-border rounded-sm shadow-[var(--shadow-panel)] hover:border-border-strong cursor-pointer"
+      className="group relative w-full text-left mb-2 p-3 bg-card border border-border rounded-sm shadow-[var(--shadow-panel)] hover:border-border-strong cursor-pointer"
     >
-      <div className="text-[13px] leading-snug">{card.title}</div>
+      {isAdmin && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onDelete();
+          }}
+          className="absolute top-2 right-2 size-6 grid place-items-center rounded-sm text-muted-foreground opacity-0 group-hover:opacity-100 hover:text-negative hover:border-negative/40 border border-transparent transition-all"
+          aria-label={`Delete "${card.title}"`}
+        >
+          <Trash2 className="size-3.5" />
+        </button>
+      )}
+      <div className="text-[13px] leading-snug pr-6">{card.title}</div>
       <div className="mt-2.5 flex items-center justify-between gap-2">
         <PriorityBadge priority={card.priority} />
         <Avatar name={card.assigneeName} color={card.assigneeColor} size="xs" />
@@ -697,18 +728,33 @@ function CardDetailDialog({
     <Dialog open onOpenChange={(v) => !v && onClose()}>
       <DialogContent className="bg-card border-border sm:max-w-2xl max-h-[85vh] overflow-y-auto">
         <DialogHeader>
-          <input
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            onBlur={() => {
-              if (title.trim() && title.trim() !== card.title) {
-                updateMutation.mutate({ title: title.trim() });
-              } else {
-                setTitle(card.title);
-              }
-            }}
-            className="font-display text-xl tracking-tight bg-transparent focus:outline-none focus:bg-surface rounded-sm px-1 -mx-1 w-full"
-          />
+          <div className="flex items-center gap-2 pr-8">
+            <input
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              onBlur={() => {
+                if (title.trim() && title.trim() !== card.title) {
+                  updateMutation.mutate({ title: title.trim() });
+                } else {
+                  setTitle(card.title);
+                }
+              }}
+              className="flex-1 min-w-0 font-display text-xl tracking-tight bg-transparent focus:outline-none focus:bg-surface rounded-sm px-1 -mx-1"
+            />
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (confirm(`Delete "${card.title}"? This can't be undone.`))
+                    deleteMutation.mutate();
+                }}
+                className="shrink-0 size-7 grid place-items-center rounded-sm text-muted-foreground hover:text-negative hover:border-negative/40 border border-transparent"
+                aria-label="Delete ticket"
+              >
+                <Trash2 className="size-3.5" />
+              </button>
+            )}
+          </div>
           <DialogTitle className="sr-only">Edit ticket</DialogTitle>
           <DialogDescription className="sr-only">
             Edit ticket details, assignee, priority, due date, and activity.
@@ -828,20 +874,6 @@ function CardDetailDialog({
             </button>
           </form>
         </div>
-
-        {isAdmin && (
-          <div className="pt-2 border-t border-border flex justify-end">
-            <button
-              onClick={() => {
-                if (confirm(`Delete "${card.title}"? This can't be undone.`))
-                  deleteMutation.mutate();
-              }}
-              className="inline-flex items-center gap-1.5 h-8 px-3 text-[11px] font-mono uppercase tracking-wider text-negative border border-negative/30 rounded-sm hover:bg-negative hover:text-white"
-            >
-              <Trash2 className="size-3.5" /> Delete ticket
-            </button>
-          </div>
-        )}
       </DialogContent>
     </Dialog>
   );
