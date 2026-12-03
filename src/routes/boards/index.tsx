@@ -64,7 +64,7 @@ export const Route = createFileRoute("/boards/")({
   component: BoardsIndexPage,
 });
 
-type Template = "it" | "basic" | "blank";
+type Template = "basic" | "blank";
 
 interface BoardRow {
   id: string;
@@ -544,10 +544,9 @@ function NewBoardDialog({
             />
           </Field>
           <Field label="Starting columns">
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 gap-2">
               {(
                 [
-                  { id: "it", label: "IT Tickets" },
                   { id: "basic", label: "Basic" },
                   { id: "blank", label: "Blank" },
                 ] as { id: Template; label: string }[]
@@ -568,11 +567,7 @@ function NewBoardDialog({
               ))}
             </div>
             <p className="mt-1.5 text-[11px] text-muted-foreground">
-              {template === "it"
-                ? "Backlog, To Do, In Progress, Blocked, Done"
-                : template === "basic"
-                  ? "To Do, In Progress, Done"
-                  : "No columns — add your own"}
+              {template === "basic" ? "To Do, In Progress, Done" : "No columns — add your own"}
             </p>
           </Field>
           <DialogFooter>

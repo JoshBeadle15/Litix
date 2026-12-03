@@ -4,8 +4,7 @@ import { boardColumns, boards, cardActivity, cards, departments, employees } fro
 
 export type Priority = "low" | "medium" | "high" | "urgent";
 
-const TEMPLATE_COLUMNS: Record<"it" | "basic" | "blank", string[]> = {
-  it: ["Backlog", "To Do", "In Progress", "Blocked", "Done"],
+const TEMPLATE_COLUMNS: Record<"basic" | "blank", string[]> = {
   basic: ["To Do", "In Progress", "Done"],
   blank: [],
 };
@@ -34,7 +33,7 @@ export async function listBoards() {
 export async function createBoard(input: {
   name: string;
   description?: string;
-  template: "it" | "basic" | "blank";
+  template: "basic" | "blank";
   departmentId?: string;
 }) {
   const [board] = await db
