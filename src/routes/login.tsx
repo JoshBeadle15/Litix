@@ -50,11 +50,11 @@ function LoginPage() {
         <div className="bg-card border border-border rounded-md shadow-[var(--shadow-panel)] p-6">
           <h1 className="font-display text-xl tracking-tight">Log in</h1>
           <p className="mt-1 text-[13px] text-muted-foreground">
-            Use your staff username and password.
+            Use your username or email, and your password.
           </p>
 
           <form onSubmit={submit} className="mt-5 space-y-4">
-            <Field label="Username">
+            <Field label="Username or email">
               <input
                 type="text"
                 value={username}

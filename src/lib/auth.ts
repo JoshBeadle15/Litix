@@ -19,7 +19,9 @@ export const getCurrentUserFn = createServerFn({ method: "GET" }).handler(async 
 export const loginFn = createServerFn({ method: "POST" })
   .inputValidator(z.object({ username: z.string().min(1), password: z.string().min(1) }))
   .handler(async ({ data }) => {
-    const employee = await svc.getEmployeeByUsername(data.username.toLowerCase().trim());
+    const identifier = data.username.toLowerCase().trim();
+    const employee =
+      (await svc.getEmployeeByUsername(identifier)) ?? (await svc.getEmployeeByEmail(identifier));
     if (!employee || !employee.passwordHash) {
       throw new Error("Invalid username or password.");
     }
