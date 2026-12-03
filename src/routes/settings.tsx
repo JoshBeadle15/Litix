@@ -231,8 +231,8 @@ function SettingsPage() {
               />
             </div>
 
-            <Panel className="p-0 overflow-hidden">
-              <table className="w-full text-[13px]">
+            <Panel className="p-0 overflow-x-auto">
+              <table className="w-full min-w-[920px] text-[13px]">
                 <thead>
                   <tr className="border-b border-border text-left font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
                     <th className="py-2.5 px-5 font-normal">Name</th>
