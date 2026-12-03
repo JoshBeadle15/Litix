@@ -175,13 +175,6 @@ function BoardsIndexPage() {
             <div className="font-mono text-[11px] uppercase tracking-[0.22em] text-muted-foreground">
               Team · Boards
             </div>
-            <h1 className="mt-3 font-display text-5xl leading-[1.05] tracking-tight">
-              Work, <em className="italic text-primary">organized</em>.
-            </h1>
-            <p className="mt-3 text-sm text-muted-foreground max-w-lg">
-              Every department gets its own board — columns, cards, and a shared view everyone works
-              from.
-            </p>
           </div>
 
           <div className="flex items-center gap-4">
