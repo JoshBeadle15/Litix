@@ -1,4 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
+import { getCurrentUserFn } from "@/lib/auth";
 import { useMemo, useState, type FormEvent } from "react";
 import { Pause, Play, Plus, Rocket, Square, Trash2 } from "lucide-react";
 import {
@@ -25,6 +26,12 @@ import {
 import { Kpi, Panel, PanelEyebrow, PanelTitle, Topbar } from "@/components/dashboard-ui";
 
 export const Route = createFileRoute("/campaigns")({
+  beforeLoad: async () => {
+    const user = await getCurrentUserFn();
+    if (!user) throw redirect({ to: "/login" });
+    if (!user.analyticsAccess) throw redirect({ to: "/boards" });
+    return { user };
+  },
   head: () => ({
     meta: [
       { title: "Campaigns — MSU Bookstore Analytics" },

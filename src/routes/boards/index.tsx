@@ -49,6 +49,7 @@ export const Route = createFileRoute("/boards/")({
   beforeLoad: async () => {
     const user = await getCurrentUserFn();
     if (!user) throw redirect({ to: "/login" });
+    if (!user.boardsAccess) throw redirect({ to: "/" });
     return { user };
   },
   head: () => ({

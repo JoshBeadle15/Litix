@@ -9,6 +9,7 @@ import {
   requireEmployee,
   verifyPassword,
 } from "@/server/auth.server";
+import { sendLoginInviteEmail } from "@/server/notify.server";
 import * as svc from "@/server/tickets.server";
 
 export const getCurrentUserFn = createServerFn({ method: "GET" }).handler(async () => {
@@ -16,15 +17,15 @@ export const getCurrentUserFn = createServerFn({ method: "GET" }).handler(async 
 });
 
 export const loginFn = createServerFn({ method: "POST" })
-  .inputValidator(z.object({ email: z.string().email(), password: z.string().min(1) }))
+  .inputValidator(z.object({ username: z.string().min(1), password: z.string().min(1) }))
   .handler(async ({ data }) => {
-    const employee = await svc.getEmployeeByEmail(data.email.toLowerCase().trim());
+    const employee = await svc.getEmployeeByUsername(data.username.toLowerCase().trim());
     if (!employee || !employee.passwordHash) {
-      throw new Error("Invalid email or password.");
+      throw new Error("Invalid username or password.");
     }
     const ok = await verifyPassword(data.password, employee.passwordHash);
     if (!ok) {
-      throw new Error("Invalid email or password.");
+      throw new Error("Invalid username or password.");
     }
     setResponseHeader("set-cookie", createSessionCookie(employee.id));
     return { id: employee.id, name: employee.name, role: employee.role };
@@ -40,11 +41,22 @@ export const updateMyProfileFn = createServerFn({ method: "POST" })
     z.object({
       name: z.string().min(1).max(80),
       title: z.string().max(80).optional(),
+      email: z.string().email().max(160).optional(),
     }),
   )
   .handler(async ({ data }) => {
     const session = requireEmployee(await getSessionEmployee(getRequestHeader("cookie")));
-    return svc.updateEmployee(session.id, { name: data.name, title: data.title || null });
+    const hadNoEmail = !session.email;
+    const nextEmail = data.email?.trim().toLowerCase() || null;
+    const updated = await svc.updateEmployee(session.id, {
+      name: data.name,
+      title: data.title || null,
+      email: nextEmail,
+    });
+    if (hadNoEmail && nextEmail) {
+      await sendLoginInviteEmail({ to: nextEmail, name: updated.name, username: updated.username });
+    }
+    return updated;
   });
 
 export const changePasswordFn = createServerFn({ method: "POST" })

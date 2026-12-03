@@ -1,5 +1,14 @@
 import { relations } from "drizzle-orm";
-import { date, integer, pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import {
+  boolean,
+  date,
+  integer,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+  uuid,
+} from "drizzle-orm/pg-core";
 
 export const priorityEnum = pgEnum("priority", ["low", "medium", "high", "urgent"]);
 export const activityTypeEnum = pgEnum("activity_type", ["comment", "system"]);
@@ -15,11 +24,14 @@ export const departments = pgTable("departments", {
 export const employees = pgTable("employees", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: text("name").notNull(),
+  username: text("username").notNull().unique(),
   email: text("email").unique(),
   title: text("title"),
   color: text("color").notNull().default("var(--chart-1)"),
   role: roleEnum("role").notNull().default("member"),
   passwordHash: text("password_hash"),
+  boardsAccess: boolean("boards_access").notNull().default(true),
+  analyticsAccess: boolean("analytics_access").notNull().default(true),
   departmentId: uuid("department_id").references(() => departments.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });

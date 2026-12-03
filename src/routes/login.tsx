@@ -19,11 +19,11 @@ export const Route = createFileRoute("/login")({
 function LoginPage() {
   const navigate = useNavigate();
   const login = useServerFn(loginFn);
-  const [email, setEmail] = useState("");
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
 
   const loginMutation = useMutation({
-    mutationFn: () => login({ data: { email, password } }),
+    mutationFn: () => login({ data: { username, password } }),
     onSuccess: () => navigate({ to: "/boards" }),
   });
 
@@ -50,17 +50,19 @@ function LoginPage() {
         <div className="bg-card border border-border rounded-md shadow-[var(--shadow-panel)] p-6">
           <h1 className="font-display text-xl tracking-tight">Log in</h1>
           <p className="mt-1 text-[13px] text-muted-foreground">
-            Use your staff account to access Boards.
+            Use your staff username and password.
           </p>
 
           <form onSubmit={submit} className="mt-5 space-y-4">
-            <Field label="Email">
+            <Field label="Username">
               <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                type="text"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
                 className={fieldClass}
                 autoFocus
+                autoCapitalize="off"
+                autoCorrect="off"
                 required
               />
             </Field>

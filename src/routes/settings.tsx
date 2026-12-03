@@ -2,7 +2,7 @@ import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
-import { KeyRound, Plus, Trash2, X } from "lucide-react";
+import { Check, KeyRound, Pencil, Plus, Trash2, X } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -39,9 +39,22 @@ export const Route = createFileRoute("/settings")({
 });
 
 type Role = "admin" | "member";
+type Access = "boards" | "analytics" | "both";
 interface Department {
   id: string;
   name: string;
+}
+
+function accessFromFlags(boardsAccess: boolean, analyticsAccess: boolean): Access {
+  if (boardsAccess && analyticsAccess) return "both";
+  return boardsAccess ? "boards" : "analytics";
+}
+
+function flagsFromAccess(access: Access): { boardsAccess: boolean; analyticsAccess: boolean } {
+  return {
+    boardsAccess: access === "boards" || access === "both",
+    analyticsAccess: access === "analytics" || access === "both",
+  };
 }
 
 function SettingsPage() {
@@ -83,10 +96,13 @@ function SettingsPage() {
   const createMutation = useMutation({
     mutationFn: (input: {
       name: string;
-      email: string;
+      username: string;
+      email?: string;
       title?: string;
       role: Role;
       password: string;
+      boardsAccess: boolean;
+      analyticsAccess: boolean;
       departmentId?: string;
     }) => createEmployee({ data: input }),
     onSuccess: () => {
@@ -97,6 +113,24 @@ function SettingsPage() {
 
   const roleMutation = useMutation({
     mutationFn: (input: { employeeId: string; role: Role }) => updateEmployee({ data: input }),
+    onSuccess: invalidate,
+  });
+
+  const accessMutation = useMutation({
+    mutationFn: (input: { employeeId: string; boardsAccess: boolean; analyticsAccess: boolean }) =>
+      updateEmployee({ data: input }),
+    onSuccess: invalidate,
+  });
+
+  const usernameMutation = useMutation({
+    mutationFn: (input: { employeeId: string; username: string }) =>
+      updateEmployee({ data: input }),
+    onSuccess: invalidate,
+  });
+
+  const emailMutation = useMutation({
+    mutationFn: (input: { employeeId: string; email: string | null }) =>
+      updateEmployee({ data: input }),
     onSuccess: invalidate,
   });
 
@@ -202,9 +236,11 @@ function SettingsPage() {
                 <thead>
                   <tr className="border-b border-border text-left font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
                     <th className="py-2.5 px-5 font-normal">Name</th>
+                    <th className="py-2.5 px-5 font-normal">Username</th>
                     <th className="py-2.5 px-5 font-normal">Email</th>
                     <th className="py-2.5 px-5 font-normal">Title</th>
                     <th className="py-2.5 px-5 font-normal">Department</th>
+                    <th className="py-2.5 px-5 font-normal">Access</th>
                     <th className="py-2.5 px-5 font-normal">Role</th>
                     <th className="py-2.5 px-5 font-normal text-right">Actions</th>
                   </tr>
@@ -213,7 +249,22 @@ function SettingsPage() {
                   {employees.map((e) => (
                     <tr key={e.id}>
                       <td className="py-3 px-5">{e.name}</td>
-                      <td className="py-3 px-5 text-muted-foreground">{e.email ?? "—"}</td>
+                      <td className="py-3 px-5 font-mono text-muted-foreground">
+                        <InlineTextCell
+                          value={e.username}
+                          placeholder="username"
+                          onSave={(next) => {
+                            if (next) usernameMutation.mutate({ employeeId: e.id, username: next });
+                          }}
+                        />
+                      </td>
+                      <td className="py-3 px-5 text-muted-foreground">
+                        <InlineTextCell
+                          value={e.email}
+                          placeholder="add email…"
+                          onSave={(next) => emailMutation.mutate({ employeeId: e.id, email: next })}
+                        />
+                      </td>
                       <td className="py-3 px-5 text-muted-foreground">{e.title ?? "—"}</td>
                       <td className="py-3 px-5">
                         <select
@@ -232,6 +283,22 @@ function SettingsPage() {
                               {d.name}
                             </option>
                           ))}
+                        </select>
+                      </td>
+                      <td className="py-3 px-5">
+                        <select
+                          value={accessFromFlags(e.boardsAccess, e.analyticsAccess)}
+                          onChange={(ev) =>
+                            accessMutation.mutate({
+                              employeeId: e.id,
+                              ...flagsFromAccess(ev.target.value as Access),
+                            })
+                          }
+                          className="bg-surface border border-border rounded-sm px-2 h-8 text-[12px] focus:outline-none focus:border-border-strong"
+                        >
+                          <option value="boards">Boards</option>
+                          <option value="analytics">Analytics</option>
+                          <option value="both">Both</option>
                         </select>
                       </td>
                       <td className="py-3 px-5">
@@ -375,6 +442,51 @@ function DepartmentsPanel({
   );
 }
 
+function InlineTextCell({
+  value,
+  placeholder,
+  onSave,
+}: {
+  value: string | null;
+  placeholder: string;
+  onSave: (next: string | null) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(value ?? "");
+
+  if (editing) {
+    return (
+      <input
+        autoFocus
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={() => {
+          const trimmed = draft.trim();
+          if (trimmed !== (value ?? "")) onSave(trimmed || null);
+          setEditing(false);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") e.currentTarget.blur();
+          if (e.key === "Escape") setEditing(false);
+        }}
+        className="bg-surface border border-border rounded-sm px-2 h-8 text-[12px] w-full focus:outline-none focus:border-border-strong"
+      />
+    );
+  }
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        setDraft(value ?? "");
+        setEditing(true);
+      }}
+      className="text-left hover:text-foreground"
+    >
+      {value || <span className="italic">{placeholder}</span>}
+    </button>
+  );
+}
+
 function AddStaffDialog({
   open,
   onOpenChange,
@@ -387,10 +499,13 @@ function AddStaffDialog({
   onOpenChange: (v: boolean) => void;
   onCreate: (draft: {
     name: string;
-    email: string;
+    username: string;
+    email?: string;
     title?: string;
     role: Role;
     password: string;
+    boardsAccess: boolean;
+    analyticsAccess: boolean;
     departmentId?: string;
   }) => void;
   departments: Department[];
@@ -398,29 +513,35 @@ function AddStaffDialog({
   error: string | null;
 }) {
   const [name, setName] = useState("");
+  const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [title, setTitle] = useState("");
   const [role, setRole] = useState<Role>("member");
+  const [access, setAccess] = useState<Access>("both");
   const [departmentId, setDepartmentId] = useState("");
   const [password, setPassword] = useState("");
 
   const reset = () => {
     setName("");
+    setUsername("");
     setEmail("");
     setTitle("");
     setRole("member");
+    setAccess("both");
     setDepartmentId("");
     setPassword("");
   };
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !email.trim() || !password) return;
+    if (!name.trim() || !username.trim() || !password) return;
     onCreate({
       name: name.trim(),
-      email: email.trim(),
+      username: username.trim(),
+      email: email.trim() || undefined,
       title: title.trim() || undefined,
       role,
+      ...flagsFromAccess(access),
       departmentId: departmentId || undefined,
       password,
     });
@@ -445,7 +566,7 @@ function AddStaffDialog({
             Add a staff account
           </DialogTitle>
           <DialogDescription>
-            They'll log in with this email and password, then can change it in Settings.
+            They'll log in with this username and password, then can change it in Settings.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="space-y-4">
@@ -458,13 +579,22 @@ function AddStaffDialog({
               autoFocus
             />
           </Field>
-          <Field label="Email">
+          <Field label="Username">
+            <input
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              className={fieldClass}
+              autoCapitalize="off"
+              autoCorrect="off"
+              required
+            />
+          </Field>
+          <Field label="Email (optional — needed to notify them to log in)">
             <input
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className={fieldClass}
-              required
             />
           </Field>
           <div className="grid grid-cols-2 gap-3">
@@ -486,6 +616,17 @@ function AddStaffDialog({
               </select>
             </Field>
           </div>
+          <Field label="Access">
+            <select
+              value={access}
+              onChange={(e) => setAccess(e.target.value as Access)}
+              className={fieldClass}
+            >
+              <option value="boards">Boards</option>
+              <option value="analytics">Analytics</option>
+              <option value="both">Both</option>
+            </select>
+          </Field>
           <Field label="Department (optional)">
             <select
               value={departmentId}
@@ -526,15 +667,23 @@ function AddStaffDialog({
   );
 }
 
-function ProfilePanel({ user }: { user: { name: string; title: string | null } }) {
+function ProfilePanel({
+  user,
+}: {
+  user: { name: string; username: string; email: string | null; title: string | null };
+}) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const updateProfile = useServerFn(updateMyProfileFn);
   const [name, setName] = useState(user.name);
   const [title, setTitle] = useState(user.title ?? "");
+  const [email, setEmail] = useState(user.email ?? "");
 
   const mutation = useMutation({
-    mutationFn: () => updateProfile({ data: { name: name.trim(), title: title.trim() } }),
+    mutationFn: () =>
+      updateProfile({
+        data: { name: name.trim(), title: title.trim(), email: email.trim() || undefined },
+      }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["employees"] });
       router.invalidate();
@@ -550,6 +699,13 @@ function ProfilePanel({ user }: { user: { name: string; title: string | null } }
   return (
     <Panel className="p-5">
       <form onSubmit={submit} className="space-y-4">
+        <Field label="Username">
+          <input
+            value={user.username}
+            disabled
+            className={fieldClass + " opacity-60 cursor-not-allowed"}
+          />
+        </Field>
         <Field label="Name">
           <input
             value={name}
@@ -560,6 +716,14 @@ function ProfilePanel({ user }: { user: { name: string; title: string | null } }
         </Field>
         <Field label="Title (optional)">
           <input value={title} onChange={(e) => setTitle(e.target.value)} className={fieldClass} />
+        </Field>
+        <Field label="Email (optional)">
+          <input
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className={fieldClass}
+          />
         </Field>
         {mutation.isError && (
           <p className="text-[12px] text-negative">

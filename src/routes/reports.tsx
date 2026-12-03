@@ -1,4 +1,5 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import { getCurrentUserFn } from "@/lib/auth";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Area,
@@ -62,6 +63,12 @@ import {
 } from "@/lib/reports";
 
 export const Route = createFileRoute("/reports")({
+  beforeLoad: async () => {
+    const user = await getCurrentUserFn();
+    if (!user) throw redirect({ to: "/login" });
+    if (!user.analyticsAccess) throw redirect({ to: "/boards" });
+    return { user };
+  },
   head: () => ({
     meta: [
       { title: "Reports — MSU Bookstore Analytics" },

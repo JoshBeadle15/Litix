@@ -96,10 +96,13 @@ export async function getBoardDetail(boardId: string) {
 const EMPLOYEE_PUBLIC_COLUMNS = {
   id: employees.id,
   name: employees.name,
+  username: employees.username,
   email: employees.email,
   title: employees.title,
   color: employees.color,
   role: employees.role,
+  boardsAccess: employees.boardsAccess,
+  analyticsAccess: employees.analyticsAccess,
   departmentId: employees.departmentId,
   createdAt: employees.createdAt,
 };
@@ -147,6 +150,11 @@ export async function deleteDepartment(id: string) {
 
 export async function getEmployeeByEmail(email: string) {
   const [row] = await db.select().from(employees).where(eq(employees.email, email));
+  return row ?? null;
+}
+
+export async function getEmployeeByUsername(username: string) {
+  const [row] = await db.select().from(employees).where(eq(employees.username, username));
   return row ?? null;
 }
 
@@ -351,49 +359,80 @@ const COLOR_PALETTE = [
   "var(--chart-5)",
 ];
 
+function friendlyUniqueError(err: unknown): never {
+  const cause = (err as { cause?: unknown })?.cause;
+  const constraint =
+    (err as { constraint_name?: string } | undefined)?.constraint_name ??
+    (cause as { constraint_name?: string } | undefined)?.constraint_name;
+  if (constraint === "employees_username_unique") {
+    throw new Error("That username is already taken.");
+  }
+  if (constraint === "employees_email_unique") {
+    throw new Error("That email is already in use.");
+  }
+  throw err;
+}
+
 export async function createEmployee(input: {
   name: string;
+  username: string;
   title?: string;
   email?: string;
   role: "admin" | "member";
   passwordHash?: string;
+  boardsAccess: boolean;
+  analyticsAccess: boolean;
   departmentId?: string;
 }) {
   const [{ count }] = await db
     .select({ count: sql<number>`count(*)`.mapWith(Number) })
     .from(employees);
-  const [row] = await db
-    .insert(employees)
-    .values({
-      name: input.name,
-      title: input.title,
-      email: input.email,
-      role: input.role,
-      passwordHash: input.passwordHash,
-      departmentId: input.departmentId,
-      color: COLOR_PALETTE[count % COLOR_PALETTE.length],
-    })
-    .returning(EMPLOYEE_PUBLIC_COLUMNS);
-  return row;
+  try {
+    const [row] = await db
+      .insert(employees)
+      .values({
+        name: input.name,
+        username: input.username,
+        title: input.title,
+        email: input.email,
+        role: input.role,
+        passwordHash: input.passwordHash,
+        boardsAccess: input.boardsAccess,
+        analyticsAccess: input.analyticsAccess,
+        departmentId: input.departmentId,
+        color: COLOR_PALETTE[count % COLOR_PALETTE.length],
+      })
+      .returning(EMPLOYEE_PUBLIC_COLUMNS);
+    return row;
+  } catch (err) {
+    return friendlyUniqueError(err);
+  }
 }
 
 export async function updateEmployee(
   id: string,
   patch: {
     name?: string;
+    username?: string;
     title?: string | null;
     email?: string | null;
     role?: "admin" | "member";
     passwordHash?: string;
+    boardsAccess?: boolean;
+    analyticsAccess?: boolean;
     departmentId?: string | null;
   },
 ) {
-  const [row] = await db
-    .update(employees)
-    .set(patch)
-    .where(eq(employees.id, id))
-    .returning(EMPLOYEE_PUBLIC_COLUMNS);
-  return row;
+  try {
+    const [row] = await db
+      .update(employees)
+      .set(patch)
+      .where(eq(employees.id, id))
+      .returning(EMPLOYEE_PUBLIC_COLUMNS);
+    return row;
+  } catch (err) {
+    return friendlyUniqueError(err);
+  }
 }
 
 export async function deleteEmployee(id: string) {

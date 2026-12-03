@@ -1,4 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
+import { getCurrentUserFn } from "@/lib/auth";
 import { useMemo, useState } from "react";
 import {
   Area,
@@ -35,6 +36,12 @@ import {
 } from "@/components/dashboard-ui";
 
 export const Route = createFileRoute("/channels")({
+  beforeLoad: async () => {
+    const user = await getCurrentUserFn();
+    if (!user) throw redirect({ to: "/login" });
+    if (!user.analyticsAccess) throw redirect({ to: "/boards" });
+    return { user };
+  },
   head: () => ({
     meta: [
       { title: "Channels — MSU Bookstore Analytics" },

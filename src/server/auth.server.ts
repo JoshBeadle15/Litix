@@ -77,10 +77,13 @@ function parseCookieHeader(header: string | null | undefined, name: string): str
 export interface SessionEmployee {
   id: string;
   name: string;
+  username: string;
   email: string | null;
   title: string | null;
   color: string;
   role: "admin" | "member";
+  boardsAccess: boolean;
+  analyticsAccess: boolean;
 }
 
 export async function getSessionEmployee(
@@ -97,10 +100,13 @@ export async function getSessionEmployee(
   return {
     id: employee.id,
     name: employee.name,
+    username: employee.username,
     email: employee.email,
     title: employee.title,
     color: employee.color,
     role: employee.role,
+    boardsAccess: employee.boardsAccess,
+    analyticsAccess: employee.analyticsAccess,
   };
 }
 
@@ -126,5 +132,23 @@ export function requireEmployee(employee: SessionEmployee | null): SessionEmploy
 export function requireAdmin(employee: SessionEmployee | null): SessionEmployee {
   const e = requireEmployee(employee);
   if (e.role !== "admin") throw new ForbiddenError("Only admins can do that.");
+  return e;
+}
+
+export function requireBoardsAccess(employee: SessionEmployee | null): SessionEmployee {
+  const e = requireEmployee(employee);
+  if (!e.boardsAccess) throw new ForbiddenError("You don't have access to Boards.");
+  return e;
+}
+
+export function requireBoardsAdmin(employee: SessionEmployee | null): SessionEmployee {
+  const e = requireAdmin(employee);
+  if (!e.boardsAccess) throw new ForbiddenError("You don't have access to Boards.");
+  return e;
+}
+
+export function requireAnalyticsAccess(employee: SessionEmployee | null): SessionEmployee {
+  const e = requireEmployee(employee);
+  if (!e.analyticsAccess) throw new ForbiddenError("You don't have access to Analytics.");
   return e;
 }
