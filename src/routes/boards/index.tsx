@@ -31,6 +31,7 @@ import {
 } from "@/components/dashboard-ui";
 import { UserMenu } from "@/components/user-menu";
 import { getCurrentUserFn } from "@/lib/auth";
+import { GENERAL_DEPARTMENT } from "@/lib/board-constants";
 import {
   createBoardFn,
   createDepartmentFn,
@@ -76,7 +77,7 @@ interface BoardRow {
   createdAt: string | Date;
 }
 
-const GENERAL = "__general__";
+const GENERAL = GENERAL_DEPARTMENT;
 
 function BoardsIndexPage() {
   const { user } = Route.useRouteContext();

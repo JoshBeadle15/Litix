@@ -1,3 +1,5 @@
+export const GENERAL_DEPARTMENT = "__general__";
+
 export const PRIORITIES = ["low", "medium", "high", "urgent"] as const;
 export type Priority = (typeof PRIORITIES)[number];
 

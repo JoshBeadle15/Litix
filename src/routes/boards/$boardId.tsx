@@ -14,7 +14,13 @@ import {
 import { Topbar } from "@/components/dashboard-ui";
 import { Avatar, PriorityBadge } from "@/components/board-ui";
 import { UserMenu } from "@/components/user-menu";
-import { PRIORITIES, PRIORITY_META, dueMeta, type Priority } from "@/lib/board-constants";
+import {
+  GENERAL_DEPARTMENT,
+  PRIORITIES,
+  PRIORITY_META,
+  dueMeta,
+  type Priority,
+} from "@/lib/board-constants";
 import { getCurrentUserFn } from "@/lib/auth";
 import {
   addCommentFn,
@@ -71,7 +77,7 @@ interface Employee {
   color: string;
 }
 interface BoardDetail {
-  board: { id: string; name: string; description: string | null };
+  board: { id: string; name: string; description: string | null; departmentId: string | null };
   columns: BoardColumn[];
   cards: BoardCard[];
 }
@@ -210,6 +216,7 @@ function BoardDetailPage() {
         <div className="flex items-center gap-3 min-w-0">
           <Link
             to="/boards"
+            search={{ tab: boardQuery.data?.board.departmentId ?? GENERAL_DEPARTMENT }}
             className="size-8 grid place-items-center rounded-sm border border-border text-muted-foreground hover:text-foreground hover:border-border-strong shrink-0"
           >
             <ArrowLeft className="size-3.5" />
