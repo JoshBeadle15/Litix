@@ -318,19 +318,27 @@ function SettingsPage() {
                         </select>
                       </td>
                       <td className="py-3 px-5 text-right">
-                        <button
-                          onClick={() => {
-                            if (e.id === user.id) return;
-                            if (confirm(`Remove ${e.name}'s account? This can't be undone.`)) {
-                              deleteMutation.mutate(e.id);
-                            }
-                          }}
-                          disabled={e.id === user.id}
-                          className="size-7 grid place-items-center rounded-sm text-muted-foreground hover:text-negative hover:border-negative/40 border border-transparent disabled:opacity-30 disabled:hover:text-muted-foreground"
-                          aria-label={`Remove ${e.name}`}
-                        >
-                          <Trash2 className="size-3.5" />
-                        </button>
+                        <div className="inline-flex items-center gap-1.5">
+                          <ResetPasswordDialog
+                            employeeId={e.id}
+                            employeeName={e.name}
+                            updateEmployee={updateEmployee}
+                            onSuccess={invalidate}
+                          />
+                          <button
+                            onClick={() => {
+                              if (e.id === user.id) return;
+                              if (confirm(`Remove ${e.name}'s account? This can't be undone.`)) {
+                                deleteMutation.mutate(e.id);
+                              }
+                            }}
+                            disabled={e.id === user.id}
+                            className="size-7 grid place-items-center rounded-sm text-muted-foreground hover:text-negative hover:border-negative/40 border border-transparent disabled:opacity-30 disabled:hover:text-muted-foreground"
+                            aria-label={`Remove ${e.name}`}
+                          >
+                            <Trash2 className="size-3.5" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -484,6 +492,94 @@ function InlineTextCell({
     >
       {value || <span className="italic">{placeholder}</span>}
     </button>
+  );
+}
+
+function ResetPasswordDialog({
+  employeeId,
+  employeeName,
+  updateEmployee,
+  onSuccess,
+}: {
+  employeeId: string;
+  employeeName: string;
+  updateEmployee: (opts: { data: { employeeId: string; newPassword: string } }) => Promise<unknown>;
+  onSuccess: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
+
+  const mutation = useMutation({
+    mutationFn: () => updateEmployee({ data: { employeeId, newPassword } }),
+    onSuccess: () => {
+      onSuccess();
+      setOpen(false);
+      setNewPassword("");
+    },
+  });
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (newPassword.length < 8) return;
+    mutation.mutate();
+  };
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(v) => {
+        setOpen(v);
+        if (!v) setNewPassword("");
+      }}
+    >
+      <DialogTrigger asChild>
+        <button
+          type="button"
+          className="size-7 grid place-items-center rounded-sm text-muted-foreground hover:text-foreground hover:border-border-strong border border-transparent"
+          aria-label={`Reset ${employeeName}'s password`}
+        >
+          <KeyRound className="size-3.5" />
+        </button>
+      </DialogTrigger>
+      <DialogContent className="bg-card border-border sm:max-w-sm">
+        <DialogHeader>
+          <DialogTitle className="font-display text-xl tracking-tight font-normal">
+            Set {employeeName}'s password
+          </DialogTitle>
+          <DialogDescription>
+            This replaces their current password immediately — they'll need to use this one next
+            time they log in.
+          </DialogDescription>
+        </DialogHeader>
+        <form onSubmit={submit} className="space-y-4">
+          <Field label="New password (min 8 characters)">
+            <input
+              type="text"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              className={fieldClass}
+              minLength={8}
+              autoFocus
+              required
+            />
+          </Field>
+          {mutation.isError && (
+            <p className="text-[12px] text-negative">
+              {mutation.error instanceof Error ? mutation.error.message : "Something went wrong."}
+            </p>
+          )}
+          <DialogFooter>
+            <button
+              type="submit"
+              disabled={mutation.isPending}
+              className="h-9 px-4 text-[12px] font-mono uppercase tracking-wider bg-primary text-primary-foreground rounded-sm hover:opacity-90 disabled:opacity-50"
+            >
+              {mutation.isPending ? "Setting…" : "Set password"}
+            </button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
 
