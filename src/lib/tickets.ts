@@ -234,7 +234,6 @@ export const createCardFn = createServerFn({ method: "POST" })
       assigneeId: uuid.optional(),
       priority: priority.optional(),
       dueDate: z.string().optional(),
-      comment: z.string().max(2000).optional(),
     }),
   )
   .handler(async ({ data }) => {

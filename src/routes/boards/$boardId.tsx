@@ -2,7 +2,7 @@ import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { ArrowLeft, MoreHorizontal, Plus, Send, Trash2, X } from "lucide-react";
+import { ArrowLeft, History, MoreHorizontal, Plus, Send, Trash2, X } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -129,9 +129,14 @@ function BoardDetailPage() {
     onSuccess: invalidateBoard,
   });
   const createCardMutation = useMutation({
-    mutationFn: (input: { columnId: string; title: string; comment?: string }) =>
+    mutationFn: (input: { columnId: string; title: string; description?: string }) =>
       createCard({
-        data: { boardId, columnId: input.columnId, title: input.title, comment: input.comment },
+        data: {
+          boardId,
+          columnId: input.columnId,
+          title: input.title,
+          description: input.description,
+        },
       }),
     onSuccess: () => {
       invalidateBoard();
@@ -307,8 +312,8 @@ function BoardDetailPage() {
           onOpenChange={(v) => {
             if (!v) setAddCardColumnId(null);
           }}
-          onSubmit={(title, comment) =>
-            createCardMutation.mutate({ columnId: addCardColumn.id, title, comment })
+          onSubmit={(title, description) =>
+            createCardMutation.mutate({ columnId: addCardColumn.id, title, description })
           }
           pending={createCardMutation.isPending}
         />
@@ -593,16 +598,16 @@ function AddCardDialog({
 }: {
   columnName: string;
   onOpenChange: (v: boolean) => void;
-  onSubmit: (title: string, comment?: string) => void;
+  onSubmit: (title: string, description?: string) => void;
   pending: boolean;
 }) {
   const [title, setTitle] = useState("");
-  const [comment, setComment] = useState("");
+  const [description, setDescription] = useState("");
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return;
-    onSubmit(title.trim(), comment.trim() || undefined);
+    onSubmit(title.trim(), description.trim() || undefined);
   };
 
   return (
@@ -634,11 +639,11 @@ function AddCardDialog({
               className="w-full bg-surface border border-border rounded-sm px-3 py-2 text-[13px] resize-none focus:outline-none focus:border-border-strong"
             />
           </FieldBlock>
-          <FieldBlock label="Comment (optional)">
+          <FieldBlock label="Description (optional)">
             <textarea
-              value={comment}
-              onChange={(e) => setComment(e.target.value)}
-              placeholder="Add a comment…"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Add more detail…"
               rows={3}
               className="w-full bg-surface border border-border rounded-sm px-3 py-2 text-[13px] resize-none focus:outline-none focus:border-border-strong"
             />
@@ -717,6 +722,15 @@ function CardDetailDialog({
     queryKey: ["card-activity", card.id],
     queryFn: () => getCardActivity({ data: { cardId: card.id } }),
   });
+  const [activityLogOpen, setActivityLogOpen] = useState(false);
+  const comments = useMemo(
+    () => activityQuery.data?.filter((a) => a.type === "comment") ?? [],
+    [activityQuery.data],
+  );
+  const systemEvents = useMemo(
+    () => activityQuery.data?.filter((a) => a.type === "system") ?? [],
+    [activityQuery.data],
+  );
 
   const submitComment = (e: FormEvent) => {
     e.preventDefault();
@@ -818,32 +832,28 @@ function CardDetailDialog({
         </FieldBlock>
 
         <div className="pt-2 border-t border-border">
-          <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground mb-3">
-            Activity
+          <div className="flex items-center justify-between mb-3">
+            <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
+              Comments
+            </div>
+            <button
+              type="button"
+              onClick={() => setActivityLogOpen(true)}
+              className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground hover:text-foreground"
+            >
+              <History className="size-3" /> Activity log
+            </button>
           </div>
           <div className="space-y-3 max-h-56 overflow-y-auto pr-1">
-            {activityQuery.data?.length === 0 && (
-              <div className="text-[12px] text-muted-foreground">No activity yet.</div>
+            {comments.length === 0 && (
+              <div className="text-[12px] text-muted-foreground">No comments yet.</div>
             )}
-            {activityQuery.data?.map((a) => (
+            {comments.map((a) => (
               <div key={a.id} className="flex items-start gap-2.5">
-                {a.type === "comment" ? (
-                  <Avatar name={a.employeeName} color={a.employeeColor} size="xs" />
-                ) : (
-                  <span className="size-5 grid place-items-center text-muted-foreground shrink-0">
-                    ·
-                  </span>
-                )}
+                <Avatar name={a.employeeName} color={a.employeeColor} size="xs" />
                 <div className="min-w-0">
                   <div className="text-[12px]">
-                    {a.type === "system" ? (
-                      <span className="text-muted-foreground">{a.message}</span>
-                    ) : (
-                      <>
-                        <span className="font-medium">{a.employeeName ?? "Someone"}</span>{" "}
-                        {a.message}
-                      </>
-                    )}
+                    <span className="font-medium">{a.employeeName ?? "Someone"}</span> {a.message}
                   </div>
                   <div className="font-mono text-[9px] text-muted-foreground mt-0.5">
                     {new Date(a.createdAt).toLocaleString("en", {
@@ -875,6 +885,42 @@ function CardDetailDialog({
           </form>
         </div>
       </DialogContent>
+
+      <Dialog open={activityLogOpen} onOpenChange={setActivityLogOpen}>
+        <DialogContent className="bg-card border-border sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-display text-xl tracking-tight font-normal">
+              Activity log
+            </DialogTitle>
+            <DialogDescription>
+              System-recorded changes to this ticket, for auditing — separate from comments.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 max-h-80 overflow-y-auto pr-1">
+            {systemEvents.length === 0 && (
+              <div className="text-[12px] text-muted-foreground">No recorded activity yet.</div>
+            )}
+            {systemEvents.map((a) => (
+              <div key={a.id} className="flex items-start gap-2.5">
+                <span className="size-5 grid place-items-center text-muted-foreground shrink-0">
+                  ·
+                </span>
+                <div className="min-w-0">
+                  <div className="text-[12px] text-muted-foreground">{a.message}</div>
+                  <div className="font-mono text-[9px] text-muted-foreground mt-0.5">
+                    {new Date(a.createdAt).toLocaleString("en", {
+                      month: "short",
+                      day: "numeric",
+                      hour: "numeric",
+                      minute: "2-digit",
+                    })}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
     </Dialog>
   );
 }
